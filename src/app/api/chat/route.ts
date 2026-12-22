@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import productsData from "@/data/products.json";
 import type { Product } from "@/types/product";
 
-const products = productsData as Product[];
+const products = productsData as unknown as Product[];
 const validProductIds = new Set(products.map((p) => p.id));
 
 interface IncomingHistoryItem {

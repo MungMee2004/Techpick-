@@ -1,7 +1,7 @@
 import productsData from "@/data/products.json";
 import type { Product } from "@/types/product";
 
-export const products: Product[] = productsData as Product[];
+export const products: Product[] = productsData as unknown as Product[];
 
 export function formatPriceTHB(price: number): string {
   return new Intl.NumberFormat("th-TH", {

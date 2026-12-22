@@ -5,7 +5,7 @@ export interface Product {
   brand: string;
   price: number;
   description: string;
-  specs: Record<string, string>;
+  specs: Record<string, string | undefined>;
   pros: string[];
   cons: string[];
   usageTags: string[];
