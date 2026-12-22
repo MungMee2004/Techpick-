@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #0f172a;
+    font-family: var(--font-prompt), sans-serif;
+  }
+}
+
+.soft-shadow {
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
+}
+
+.soft-shadow-indigo {
+  box-shadow: 0 10px 30px rgba(79, 70, 229, 0.14);
+}
