@@ -89,15 +89,18 @@ ${JSON.stringify(products)}`;
 
     const models = [
       "gemini-3.8-flash",
-      "gemini-3.5-flash",
-      "gemini-3.0-flash",
       "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash",
     ];
     let geminiResponse: Response | null = null;
 
-    for (const model of models) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    const callModel = (modelName: string) => {
+      const normalized = modelName.startsWith("models/")
+        ? modelName.slice("models/".length)
+        : modelName;
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${normalized}:generateContent`,
         {
           method: "POST",
           headers: {
@@ -107,23 +110,69 @@ ${JSON.stringify(products)}`;
           body: requestBody,
         }
       );
+    };
 
+    for (const model of models) {
+      const res = await callModel(model);
       geminiResponse = res;
       if (res.ok || res.status !== 404) {
         break;
       }
     }
 
+    // If hardcoded model names returned 404, discover an available Flash model from the API
+    if (geminiResponse && geminiResponse.status === 404) {
+      const listRes = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        {
+          headers: { "x-goog-api-key": apiKey },
+        }
+      ).catch(() => null);
+
+      if (listRes?.ok) {
+        const listData = await listRes.json().catch(() => null);
+        const availableModels: Array<{
+          name?: string;
+          supportedGenerationMethods?: string[];
+        }> = Array.isArray(listData?.models) ? listData.models : [];
+
+        const candidate =
+          availableModels.find(
+            (m) =>
+              m.name?.includes("flash") &&
+              m.supportedGenerationMethods?.includes("generateContent")
+          ) ||
+          availableModels.find((m) =>
+            m.supportedGenerationMethods?.includes("generateContent")
+          );
+
+        if (candidate?.name) {
+          geminiResponse = await callModel(candidate.name);
+        }
+      }
+    }
+
     if (!geminiResponse || !geminiResponse.ok) {
       const status = geminiResponse?.status ?? 502;
-      const errBody = await geminiResponse?.text().catch(() => "");
+      const errBody = (await geminiResponse?.text().catch(() => "")) || "";
       console.error("Gemini API error:", status, errBody);
+
+      let detailMessage = "";
+      try {
+        const parsedErr = JSON.parse(errBody);
+        if (typeof parsedErr?.error?.message === "string") {
+          detailMessage = parsedErr.error.message;
+        }
+      } catch {
+        // Ignore JSON parse error
+      }
 
       if (status === 400 || status === 401 || status === 403) {
         return NextResponse.json(
           {
-            error:
-              "Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน กรุณาตรวจสอบ GEMINI_API_KEY ในไฟล์ .env.local",
+            error: `Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน (${status})${
+              detailMessage ? `: ${detailMessage}` : ""
+            }`,
           },
           { status: 502 }
         );
@@ -140,8 +189,9 @@ ${JSON.stringify(products)}`;
 
       return NextResponse.json(
         {
-          error:
-            "ไม่สามารถเชื่อมต่อกับผู้ช่วย AI ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+          error: `ไม่สามารถเชื่อมต่อกับผู้ช่วย AI ได้ในขณะนี้ (${status})${
+            detailMessage ? `: ${detailMessage}` : ""
+          }`,
         },
         { status: 502 }
       );
